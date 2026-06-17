@@ -39,7 +39,7 @@ local colorscheme = {
    selection_fg = mocha.text,
    ansi = {
       '#1e1e2e', -- 1: black (base)
-      '#f38ba8', -- 2: red
+      '#f5c2e7', -- 2: pink
       '#94e2d5', -- 3: green (teal)
       '#fab387', -- 4: yellow (peach)
       '#89b4fa', -- 5: blue (lavender/blue)

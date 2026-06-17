@@ -1,0 +1,298 @@
+local wez = require "wezterm"
+
+---@class bar.wezterm
+local M = {}
+local options = {}
+
+---resolves a color option: if it is a number use it as an ansi index,
+---otherwise treat it as a color string
+---@param value string|number|nil
+---@param scheme table
+---@param fallback string
+---@return string
+local function resolve_color(value, scheme, fallback)
+  if type(value) == "number" then
+    return scheme.ansi[value] or fallback
+  end
+  return value or fallback
+end
+
+---builds tab_bar colors block from a resolved color scheme
+---@param scheme table
+---@return table
+local function build_tab_bar_colors(scheme)
+  local tabs = options.modules.tabs
+  return {
+    tab_bar = {
+      background = "transparent",
+      active_tab = {
+        bg_color = resolve_color(tabs.active_tab_bg, scheme, "transparent"),
+        fg_color = resolve_color(tabs.active_tab_fg, scheme, "white"),
+      },
+      inactive_tab = {
+        bg_color = resolve_color(tabs.inactive_tab_bg, scheme, "transparent"),
+        fg_color = resolve_color(tabs.inactive_tab_fg, scheme, "white"),
+      },
+      new_tab = {
+        bg_color = resolve_color(tabs.new_tab_bg, scheme, "transparent"),
+        fg_color = resolve_color(tabs.new_tab_fg, scheme, "white"),
+      },
+    },
+  }
+end
+
+local separator = package.config:sub(1, 1)
+local config_dir = wez.config_dir
+package.path = package.path .. ";" .. config_dir .. separator .. "plugin" .. separator .. "bar_wezterm" .. separator .. "?.lua"
+
+local utilities = require "bar.utilities"
+local config = require "bar.config"
+local tabs = require "bar.tabs"
+local user = require "bar.user"
+local spotify = require "bar.spotify"
+local paths = require "bar.paths"
+
+---conforming to https://github.com/wez/wezterm/commit/e4ae8a844d8feaa43e1de34c5cc8b4f07ce525dd
+---@param c table: wezterm config object
+---@param opts bar.options
+M.apply_to_config = function(c, opts)
+  -- make the opts arg optional
+  if not opts then
+    ---@diagnostic disable-next-line: missing-fields
+    opts = {}
+  end
+
+  -- combine user config with defaults
+  options = config.extend_options(config.options, opts)
+
+  local scheme = wez.color.get_builtin_schemes()[c.color_scheme]
+  if scheme ~= nil then
+    local bar_colors = build_tab_bar_colors(scheme)
+    c.colors = c.colors or {}
+    c.colors.tab_bar = utilities._merge(c.colors.tab_bar or {}, bar_colors.tab_bar)
+  end
+
+  -- make the plugin own these settings
+  c.tab_bar_at_bottom = options.position == "bottom"
+  c.use_fancy_tab_bar = false
+  c.tab_max_width = options.max_width
+end
+
+wez.on("format-tab-title", function(tab, _, _, conf, _, _)
+  local palette = conf.resolved_palette
+-- 
+  local index = tab.tab_index + 1
+  local offset = #tostring(index) + #options.separator.left_icon + (2 * options.separator.space) + 2
+    local title = tabs.get_title(tab)
+-- 
+  local width = conf.tab_max_width - offset
+  if #title > conf.tab_max_width then
+    title = wez.truncate_right(title, width) .. "…"
+  end
+-- 
+  local fg = palette.tab_bar.inactive_tab.fg_color
+  local bg = palette.tab_bar.inactive_tab.bg_color
+  if tab.is_active then
+    fg = palette.tab_bar.active_tab.fg_color
+    bg = palette.tab_bar.active_tab.bg_color
+  end
+-- 
+  return {
+    { Background = { Color = bg } },
+    { Foreground = { Color = fg } },
+    { Text = utilities._space(title, options.padding.tabs.left, options.padding.tabs.right) },
+  }
+end)
+
+wez.on("update-status", function(window, pane)
+  local present, conf = pcall(window.effective_config, window)
+  if not present then
+    return
+  end
+
+  local palette = conf.resolved_palette
+
+  -- left status
+  local left_cells = {
+    { Background = { Color = palette.tab_bar.background } },
+  }
+
+  table.insert(left_cells, { Text = string.rep(" ", options.padding.left) })
+
+  if options.modules.workspace.enabled then
+    local stat = options.modules.workspace.icon
+      .. utilities._space(window:active_workspace(), options.separator.space, nil)
+    local stat_fg = palette.ansi[options.modules.workspace.color]
+
+    if options.modules.leader.enabled and window:leader_is_active() then
+      stat_fg = palette.ansi[options.modules.leader.color]
+      stat = utilities._constant_width(stat, options.modules.leader.icon)
+    end
+
+    table.insert(left_cells, { Foreground = { Color = stat_fg } })
+    table.insert(left_cells, { Text = stat })
+  end
+
+  if options.modules.zoom.enabled and pane:tab() then
+    local panes_with_info = pane:tab():panes_with_info()
+    for _, p in ipairs(panes_with_info) do
+      if p.is_active and p.is_zoomed then
+        table.insert(left_cells, { Foreground = { Color = palette.ansi[options.modules.zoom.color] } })
+        table.insert(
+          left_cells,
+          { Text = options.modules.zoom.icon .. utilities._space("zoom", options.separator.space) }
+        )
+      end
+    end
+  end
+
+  if options.modules.pane.enabled then
+    local process = pane:get_foreground_process_name()
+    if not process then
+      goto set_left_status
+    end
+    table.insert(left_cells, { Foreground = { Color = palette.ansi[options.modules.pane.color] } })
+    table.insert(left_cells, {
+      Text = options.modules.pane.icon .. utilities._space(utilities._basename(process) or "", options.separator.space),
+    })
+  end
+
+  ::set_left_status::
+  window:set_left_status(wez.format(left_cells))
+
+  -- right status
+  local right_cells = {
+    { Background = { Color = palette.tab_bar.background } },
+  }
+
+  local callbacks = {
+    {
+      name = "spotify",
+      func = function()
+        return spotify.get_currently_playing(options.modules.spotify.max_width, options.modules.spotify.throttle)
+      end,
+    },
+
+
+    {
+      name = "git",
+      func = function()
+        local cwd = pane:get_current_working_dir()
+        if not cwd then return "" end
+        local path = cwd.file_path
+        if package.config:sub(1,1) == '\\' then
+          path = path:gsub("^/+", "")
+        end
+        local success, stdout, stderr = wez.run_child_process({"git", "-C", path, "branch", "--show-current"})
+        if success then return stdout:gsub("\n", "") end
+        return ""
+      end,
+    },
+    {
+      name = "username",
+      func = function()
+        return user.username
+      end,
+    },
+    {
+      name = "hostname",
+      func = function()
+        return wez.hostname()
+      end,
+    },
+    {
+      name = "clock",
+      func = function()
+        return wez.time.now():format(options.modules.clock.format)
+      end,
+    },
+    {
+      name = "cwd",
+      func = function()
+        if options.modules.ssh.enabled then
+          local process = pane:get_foreground_process_name()
+          if process and (utilities._basename(process) or ""):match "ssh$" then
+            return ""
+          end
+        end
+        return paths.get_cwd(pane, true)
+      end,
+    },
+    {
+      name = "ssh",
+      func = function()
+        local process = pane:get_foreground_process_name()
+        if not process then
+          return ""
+        end
+        if (utilities._basename(process) or ""):match "ssh$" then
+          return "ssh"
+        end
+        return ""
+      end,
+    },
+  }
+
+  for _, callback in ipairs(callbacks) do
+    local name = callback.name
+    local func = callback.func
+    if not options.modules[name].enabled then
+      goto continue
+    end
+    local text = func()
+    if #text > 0 then
+      table.insert(right_cells, { Foreground = { Color = palette.ansi[options.modules[name].color] } })
+      table.insert(right_cells, { Text = text })
+      table.insert(right_cells, { Foreground = { Color = palette.brights[1] } })
+      table.insert(right_cells, {
+        Text = utilities._space(options.separator.right_icon, options.separator.space, nil)
+          .. options.modules[name].icon,
+      })
+      table.insert(right_cells, { Text = utilities._space(options.separator.field_icon, options.separator.space, nil) })
+    end
+    ::continue::
+  end
+  -- remove trailing separator
+  table.remove(right_cells, #right_cells)
+  table.insert(right_cells, { Text = string.rep(" ", options.padding.right) })
+
+  window:set_right_status(wez.format(right_cells))
+end)
+
+wez.on("window-config-reloaded", function(window, _)
+  local present, conf = pcall(window.effective_config, window)
+  if not present then
+    return
+  end
+
+  local scheme = wez.color.get_builtin_schemes()[conf.color_scheme]
+  if not scheme then
+    return
+  end
+
+  local new_tab_bar = build_tab_bar_colors(scheme)
+  local overrides = window:get_config_overrides() or {}
+  local current = overrides.colors and overrides.colors.tab_bar
+
+  if
+    current
+    and current.active_tab
+    and current.active_tab.fg_color == new_tab_bar.tab_bar.active_tab.fg_color
+    and current.inactive_tab
+    and current.inactive_tab.fg_color == new_tab_bar.tab_bar.inactive_tab.fg_color
+    and current.new_tab
+    and current.new_tab.fg_color == new_tab_bar.tab_bar.new_tab.fg_color
+  then
+    return
+  end
+
+  -- Preserve full resolved palette (cursor_bg, split, selection_bg, etc.) and only
+  -- update tab_bar. Setting overrides.colors = { tab_bar = ... } alone would replace
+  -- the entire palette and drop user overrides.
+  local full_colors = utilities._merge({}, conf.resolved_palette or {})
+  full_colors.tab_bar = new_tab_bar.tab_bar
+  overrides.colors = full_colors
+  window:set_config_overrides(overrides)
+end)
+
+return M

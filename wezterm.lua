@@ -7,7 +7,7 @@ require('utils.backdrops')
    :random()
 
 -- require('events.left-status').setup()
--- require('events.right-status').setup({ date_format = '%a %H:%M:%S' })
+-- require('events.right-status').setup()
 -- require('events.tab-title').setup({
 --    hide_active_tab_unseen = true,
 --    unseen_icon = 'numbered_box',
@@ -27,13 +27,14 @@ local config = Config:init()
 -- Important: Set a named color scheme so the plugin can resolve colors
 config.color_scheme = 'Catppuccin Mocha'
 
-local bar = require('wezterm').plugin.require('https://github.com/adriankarlen/bar.wezterm')
+-- Use the local version of the plugin for 100% portability and custom Git branch support
+local bar = require('plugin.bar_wezterm.init')
 bar.apply_to_config(config, {
    position = 'bottom',
    modules = {
       workspace = {
          enabled = true,
-         color = 6, -- mauve (Magenta)
+         color = 6, -- mauve
       },
       leader = {
          enabled = false,
@@ -42,23 +43,27 @@ bar.apply_to_config(config, {
          enabled = false,
       },
       tabs = {
-         active_tab_fg = '#fab387', -- peach (string works for tabs)
-         inactive_tab_fg = '#b4befe', -- lavender
+         active_tab_fg = 4, -- peach (ANSI index in local plugin)
+         inactive_tab_fg = 6, -- lavender/mauve
       },
       username = {
          enabled = true,
-         color = 5, -- lavender (Blue)
+         color = 5, -- lavender
+      },
+      git = {
+         enabled = true,
+         color = 4, -- peach
       },
       hostname = {
          enabled = false,
       },
       clock = {
          enabled = true,
-         color = 7, -- sky (Cyan)
+         color = 7, -- sky
       },
       cwd = {
          enabled = true,
-         color = 3, -- teal (Green)
+         color = 3, -- teal
       },
    },
 })
