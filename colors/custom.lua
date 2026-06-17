@@ -38,24 +38,24 @@ local colorscheme = {
    selection_bg = mocha.surface2,
    selection_fg = mocha.text,
    ansi = {
-      '#0C0C0C', -- black
-      '#C50F1F', -- red
-      '#13A10E', -- green
-      '#C19C00', -- yellow
-      '#0037DA', -- blue
-      '#881798', -- magenta/purple
-      '#3A96DD', -- cyan
-      '#CCCCCC', -- white
+      '#1e1e2e', -- 1: black (base)
+      '#f38ba8', -- 2: red
+      '#94e2d5', -- 3: green (teal)
+      '#fab387', -- 4: yellow (peach)
+      '#89b4fa', -- 5: blue (lavender/blue)
+      '#cba6f7', -- 6: magenta (mauve)
+      '#89dceb', -- 7: cyan (sky)
+      '#cdd6f4', -- 8: white (text)
    },
    brights = {
-      '#767676', -- black
-      '#E74856', -- red
-      '#16C60C', -- green
-      '#F9F1A5', -- yellow
-      '#3B78FF', -- blue
-      '#B4009E', -- magenta/purple
-      '#61D6D6', -- cyan
-      '#F2F2F2', -- white
+      '#6c7086', -- 8: overlay0
+      '#f38ba8', -- 9: red
+      '#94e2d5', -- 10: green/teal
+      '#fab387', -- 11: yellow/peach
+      '#b4befe', -- 12: blue/lavender
+      '#cba6f7', -- 13: magenta/mauve
+      '#89dceb', -- 14: cyan/sky
+      '#cdd6f4', -- 15: white/text
    },
    tab_bar = {
       background = 'rgba(0, 0, 0, 0.4)',
