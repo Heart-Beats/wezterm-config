@@ -1,0 +1,22 @@
+wezterm.lua
+  s_1f8f7b6ef8bb46::t_8e726dc0f0e887 31
+  s_1f8f7b6ef8bb46::t_7486bf2c338b61 10,30,37,46-47,51-55,62,66
+plugin/bar_wezterm/init.lua
+  s_1f8f7b6ef8bb46::t_b5d5aa81213654 44-46
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.8",
+  "base_commit_sha": "7c936d369be1ad2084a7c562eb24baed2344b713",
+  "prompts": {},
+  "sessions": {
+    "s_1f8f7b6ef8bb46": {
+      "agent_id": {
+        "tool": "gemini",
+        "id": "00c3949f-63ea-4e45-8a64-2ceb02b38618",
+        "model": "gemini-3-flash-preview"
+      },
+      "human_author": "张磊 <913305160@qq.com>"
+    }
+  }
+}
