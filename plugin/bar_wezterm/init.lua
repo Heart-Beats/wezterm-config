@@ -78,29 +78,39 @@ M.apply_to_config = function(c, opts)
   c.tab_max_width = options.max_width
 end
 
-wez.on("format-tab-title", function(tab, _, _, conf, _, _)
+wez.on("format-tab-title", function(tab, _, _, conf, _, hover)
   local palette = conf.resolved_palette
--- 
-  local index = tab.tab_index + 1
-  local offset = #tostring(index) + #options.separator.left_icon + (2 * options.separator.space) + 2
-    local title = tabs.get_title(tab)
--- 
-  local width = conf.tab_max_width - offset
-  if #title > conf.tab_max_width then
-    title = wez.truncate_right(title, width) .. "…"
-  end
--- 
+  local title = tabs.get_title(tab)
+  
+  local active_bg = "#585b70" -- Surface2
+  local inactive_bg = "#313244" -- Surface0
+  local hover_bg = "#45475a" -- Surface1
+  
+  local bg = inactive_bg
   local fg = palette.tab_bar.inactive_tab.fg_color
-  local bg = palette.tab_bar.inactive_tab.bg_color
+  
   if tab.is_active then
+    bg = active_bg
     fg = palette.tab_bar.active_tab.fg_color
-    bg = palette.tab_bar.active_tab.bg_color
+  elseif hover then
+    bg = hover_bg
+    fg = palette.tab_bar.active_tab.fg_color
   end
--- 
+
+  local bar_bg = palette.tab_bar.background
+
   return {
+    { Background = { Color = bar_bg } },
+    { Foreground = { Color = bg } },
+    { Text = "" },
     { Background = { Color = bg } },
     { Foreground = { Color = fg } },
-    { Text = utilities._space(title, options.padding.tabs.left, options.padding.tabs.right) },
+    { Text = title },
+    { Background = { Color = bar_bg } },
+    { Foreground = { Color = bg } },
+    { Text = "" },
+    { Background = { Color = bar_bg } },
+    { Text = " " },
   }
 end)
 
