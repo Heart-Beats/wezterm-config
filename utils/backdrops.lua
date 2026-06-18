@@ -59,6 +59,24 @@ function BackDrops:scan_images_dir()
    return self
 end
 
+---Add images from an additional directory to the existing images list.
+---Can be called multiple times to add images from several directories.
+---
+--- INFO:
+---   This function must be invoked after `scan_images_dir()`
+---
+---@param path string directory of additional background images
+function BackDrops:add_images_dir(path)
+   if not path:match('/$') and not path:match('\\$') then
+      path = path .. '/'
+   end
+   local extra = wezterm.glob(path .. GLOB_PATTERN)
+   for _, img in ipairs(extra) do
+      table.insert(self.images, img)
+   end
+   return self
+end
+
 ---Create the `background` options with the current image
 ---@private
 ---@return BackgroundLayer[]
