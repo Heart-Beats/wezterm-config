@@ -2,8 +2,8 @@ local Config = require('config')
 local colors = require('colors.custom')
 
 require('utils.backdrops')
-   -- :set_images_dir(require('wezterm').home_dir .. '/Pictures/Wallpapers/')
    :scan_images_dir()
+   :add_images_dir(require('wezterm').config_dir .. '/GraphBed/壁纸/')
    :random()
 
 -- require('events.left-status').setup()
@@ -67,5 +67,4 @@ bar.apply_to_config(config, {
       },
    },
 })
-
 return config

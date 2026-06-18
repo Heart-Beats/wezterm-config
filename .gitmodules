@@ -1,0 +1,3 @@
+[submodule "GraphBed"]
+	path = GraphBed
+	url = git@github.com:Heart-Beats/GraphBed.git
