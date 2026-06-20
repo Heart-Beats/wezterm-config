@@ -23,12 +23,19 @@ BackDrops.__index = BackDrops
 ---@private
 function BackDrops:init()
    local backdrops = {
-      current_idx = 1,
       images = {},
       images_dir = wezterm.config_dir .. '/backdrops/',
       no_bg = false,
    }
    return setmetatable(backdrops, self)
+end
+
+function BackDrops:get_current_idx()
+   return wezterm.GLOBAL.current_backdrop_idx or 1
+end
+
+function BackDrops:set_current_idx(idx)
+   wezterm.GLOBAL.current_backdrop_idx = idx
 end
 
 ---Override the default `images_dir`
@@ -85,7 +92,7 @@ function BackDrops:_gen_opts()
 
    if #self.images > 0 then
       table.insert(bg_opts, {
-         source = { File = self.images[self.current_idx] },
+         source = { File = self.images[self:get_current_idx()] },
          horizontal_align = 'Center',
       })
    end
@@ -160,7 +167,13 @@ end
 ---Pass in `Window` object to override the current window options
 ---@param window Window? WezTerm `Window` see: https://wezfurlong.org/wezterm/config/lua/window/index.html
 function BackDrops:random(window)
-   self.current_idx = math.random(#self.images)
+   if window == nil and wezterm.GLOBAL.current_backdrop_idx ~= nil then
+      -- If config is reloading and we already have a backdrop index set, do not change it
+      return
+   end
+
+   local idx = math.random(#self.images)
+   self:set_current_idx(idx)
 
    if window ~= nil then
       self:_set_opt(window, self:_gen_opts())
@@ -170,22 +183,28 @@ end
 ---Cycle the loaded `files` and select the next background
 ---@param window Window WezTerm `Window` see: https://wezfurlong.org/wezterm/config/lua/window/index.html
 function BackDrops:cycle_forward(window)
-   if self.current_idx == #self.images then
-      self.current_idx = 1
+   local current = self:get_current_idx()
+   local next_idx
+   if current == #self.images then
+      next_idx = 1
    else
-      self.current_idx = self.current_idx + 1
+      next_idx = current + 1
    end
+   self:set_current_idx(next_idx)
    self:_set_opt(window, self:_gen_opts())
 end
 
 ---Cycle the loaded `files` and select the previous background
 ---@param window Window WezTerm `Window` see: https://wezfurlong.org/wezterm/config/lua/window/index.html
 function BackDrops:cycle_back(window)
-   if self.current_idx == 1 then
-      self.current_idx = #self.images
+   local current = self:get_current_idx()
+   local prev_idx
+   if current == 1 then
+      prev_idx = #self.images
    else
-      self.current_idx = self.current_idx - 1
+      prev_idx = current - 1
    end
+   self:set_current_idx(prev_idx)
    self:_set_opt(window, self:_gen_opts())
 end
 
@@ -198,7 +217,7 @@ function BackDrops:set_img(window, idx)
       return
    end
 
-   self.current_idx = idx
+   self:set_current_idx(idx)
    self:_set_opt(window, self:_gen_opts())
 end
 
