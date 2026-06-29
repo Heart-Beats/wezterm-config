@@ -13,6 +13,47 @@ elseif platform.is_win or platform.is_linux then
    mod.SUPER_REV = 'ALT|CTRL'
 end
 
+-- Smart paste: check if clipboard contains an image, save it locally,
+-- and paste the path. Otherwise perform standard text paste.
+local function smart_paste(window, pane)
+   if platform.is_win then
+      local success, stdout, stderr = wezterm.run_child_process({
+         wezterm.config_dir .. '/utils/save_clipboard_image.exe'
+      })
+
+      if success then
+         -- Trim whitespace from stdout
+         stdout = stdout:gsub('^%s*(.-)%s*$', '%1')
+         if stdout:sub(1, 6) == 'IMAGE:' then
+            local image_path = stdout:sub(7)
+            
+            -- Detect if WSL is running in the current pane
+            local domain = pane:get_domain_name() or ""
+            local proc = pane:get_foreground_process_name() or ""
+            local is_wsl = false
+            if domain:lower():find('wsl') or proc:lower():find('wsl') then
+               is_wsl = true
+            end
+            
+            if is_wsl then
+               -- Convert Windows path (e.g., C:\...) to WSL path (e.g., /mnt/c/...)
+               local drive = image_path:match("^([a-zA-Z]):")
+               if drive then
+                  image_path = "/mnt/" .. drive:lower() .. image_path:sub(3)
+               end
+               image_path = image_path:gsub("\\", "/")
+            end
+            
+            window:perform_action(act.SendString(image_path), pane)
+            return
+         end
+      end
+   end
+
+   -- Fallback to standard paste
+   window:perform_action(act.PasteFrom('Clipboard'), pane)
+end
+
 -- stylua: ignore
 ---@type Key[]
 local keys = {
@@ -56,8 +97,8 @@ local keys = {
 
    -- copy/paste --
    { key = 'c',          mods = 'CTRL|SHIFT',  action = act.CopyTo('Clipboard') },
-   { key = 'v',          mods = 'CTRL|SHIFT',  action = act.PasteFrom('Clipboard') },
-   { key = 'v',          mods = 'CTRL',        action = act.PasteFrom('Clipboard') },
+   { key = 'v',          mods = 'CTRL|SHIFT',  action = wezterm.action_callback(smart_paste) },
+   { key = 'v',          mods = 'CTRL',        action = wezterm.action_callback(smart_paste) },
    {
       key = 'c',
       mods = 'CTRL',
@@ -282,7 +323,7 @@ local mouse_bindings = {
             window:perform_action(act.CopyTo('Clipboard'), pane)
             window:perform_action(act.ClearSelection, pane)
          end
-         window:perform_action(act.PasteFrom('Clipboard'), pane)
+         smart_paste(window, pane)
       end),
    },
 }
