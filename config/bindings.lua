@@ -13,38 +13,69 @@ elseif platform.is_win or platform.is_linux then
    mod.SUPER_REV = 'ALT|CTRL'
 end
 
--- Smart paste: check if clipboard contains an image, save it locally,
--- and paste the path. Otherwise perform standard text paste.
+local function is_pane_wsl(pane)
+   local domain = pane:get_domain_name() or ""
+   local proc = pane:get_foreground_process_name() or ""
+   return domain:lower():find('wsl') ~= nil or proc:lower():find('wsl') ~= nil
+end
+
+local function format_paths(path_str, is_wsl)
+   local paths = {}
+   for line in path_str:gmatch("[^\r\n]+") do
+      line = line:gsub('^%s*(.-)%s*$', '%1')
+      if line ~= '' then
+         if is_wsl then
+            local drive = line:match("^([a-zA-Z]):")
+            if drive then
+               line = "/mnt/" .. drive:lower() .. line:sub(3)
+            end
+            line = line:gsub("\\", "/")
+            if line:find(" ") and not (line:sub(1, 1) == '"' and line:sub(-1) == '"') then
+               line = '"' .. line .. '"'
+            end
+         else
+            if line:find(" ") and not (line:sub(1, 1) == '"' and line:sub(-1) == '"') then
+               line = '"' .. line .. '"'
+            end
+         end
+         table.insert(paths, line)
+      end
+   end
+   return table.concat(paths, " ")
+end
+
+-- Smart paste: check if clipboard contains an image or copied files from Explorer,
+-- save image locally or format file paths, and paste the result.
+-- Otherwise perform standard text paste.
 local function smart_paste(window, pane)
    if platform.is_win then
+      -- 1. Try checking for image clipboard first via save_clipboard_image.exe
       local success, stdout, stderr = wezterm.run_child_process({
          wezterm.config_dir .. '/utils/save_clipboard_image.exe'
       })
 
       if success then
-         -- Trim whitespace from stdout
          stdout = stdout:gsub('^%s*(.-)%s*$', '%1')
          if stdout:sub(1, 6) == 'IMAGE:' then
-            local image_path = stdout:sub(7)
-            
-            -- Detect if WSL is running in the current pane
-            local domain = pane:get_domain_name() or ""
-            local proc = pane:get_foreground_process_name() or ""
-            local is_wsl = false
-            if domain:lower():find('wsl') or proc:lower():find('wsl') then
-               is_wsl = true
-            end
-            
-            if is_wsl then
-               -- Convert Windows path (e.g., C:\...) to WSL path (e.g., /mnt/c/...)
-               local drive = image_path:match("^([a-zA-Z]):")
-               if drive then
-                  image_path = "/mnt/" .. drive:lower() .. image_path:sub(3)
-               end
-               image_path = image_path:gsub("\\", "/")
-            end
-            
-            window:perform_action(act.SendString(image_path), pane)
+            local path_str = stdout:sub(7)
+            local is_wsl = is_pane_wsl(pane)
+            path_str = format_paths(path_str, is_wsl)
+            window:perform_action(act.SendString(path_str), pane)
+            return
+         end
+      end
+
+      -- 2. Try checking for copied files from File Explorer via PowerShell FileDropList
+      local ps_script = "Add-Type -AssemblyName System.Windows.Forms; $f = [System.Windows.Forms.Clipboard]::GetFileDropList(); if ($null -ne $f -and $f.Count -gt 0) { $f | ForEach-Object { $_ } }"
+      local ps_success, ps_stdout, _ = wezterm.run_child_process({
+         'powershell.exe', '-NoProfile', '-Command', ps_script
+      })
+
+      if ps_success and ps_stdout and ps_stdout:match('%S') then
+         local is_wsl = is_pane_wsl(pane)
+         local path_str = format_paths(ps_stdout, is_wsl)
+         if #path_str > 0 then
+            window:perform_action(act.SendString(path_str), pane)
             return
          end
       end
