@@ -52,11 +52,23 @@
     *   **有选中文字时**：按 `Ctrl + C` 会将选中内容复制到剪贴板，并**自动清除高亮选中状态**。
     *   **无选中内容时**：作为标准的终端中断信号（Interrupt / `SIGINT`）发送给当前运行的进程。
     *   *实现文件*：[config/bindings.lua](./config/bindings.lua)
-*   **便捷 `Ctrl + V` 与智能图片粘贴**：
+*   **便捷 `Ctrl + V` 与智能粘贴（跨平台）**：
     *   支持直接使用 `Ctrl + V`（或 `Ctrl + Shift + V`）在终端进行粘贴。
-    *   **粘贴剪贴板图片转为文件路径**：当剪贴板里有复制的图片时，粘贴会自动调用本地的高性能 C# 程序 [save_clipboard_image.exe](./utils/save_clipboard_image.exe) 将图片保存为本地 PNG 文件（保存在 `~/.config/wezterm/temp_images/` 目录下，且自动清理历史缓存，仅保留最新的一张图片），然后**在终端中自动粘贴该图片的绝对路径**，极大地便利了使用 AI 命令行 Agent 工具（如 Claude Code 或 Antigravity）直接进行图片投喂和分析。
+    *   **自动识别剪贴板类型并智能粘贴**：
+        *   **复制文件时**：自动粘贴文件的绝对路径（支持多文件，自动处理含空格路径的引号）
+        *   **复制图片时**：自动保存为本地 PNG 文件（存于 `~/.config/wezterm/temp_images/`，仅保留最新一张），并粘贴图片路径
+        *   **普通文本**：标准文本粘贴
+    *   **跨平台支持**：
+        *   **Windows**：使用原生 C# 程序（[clipboard_helper.exe](./utils/clipboard_helper.exe)），支持资源管理器复制的文件和截图
+        *   **macOS**：使用系统自带的 `osascript`，支持 Finder 复制的文件和位图
+        *   **Linux**：支持 Wayland (`wl-paste`) 和 X11 (`xclip`)，识别 `text/uri-list` 和 `image/png`
     *   **WSL 路径自动适配**：如果当前终端在 WSL 内运行，会自动将 Windows 路径（如 `C:\...`）智能转换为 WSL 支持的 `/mnt/c/...` 格式。
-    *   *实现文件*：[config/bindings.lua](./config/bindings.lua)
+    *   *实现文件*：
+        *   抽象层：[utils/clipboard.lua](./utils/clipboard.lua)
+        *   Windows 后端：[utils/clipboard_helper.cs](./utils/clipboard_helper.cs)、[utils/build_clipboard_helper.cmd](./utils/build_clipboard_helper.cmd)
+        *   macOS 后端：[utils/clipboard_helper_mac.sh](./utils/clipboard_helper_mac.sh)
+        *   Linux 后端：[utils/clipboard_helper_linux.sh](./utils/clipboard_helper_linux.sh)
+        *   绑定：[config/bindings.lua](./config/bindings.lua)
 *   **右键智能操作（一击即贴）**：
     *   **有选中高亮时**：右键点击会直接**自动复制并清除高亮，且在同一次点击中立即执行粘贴**（解决了原生或常规配置需要右键两次才能粘贴的问题）。
     *   **无选中高亮时**：直接执行**粘贴**。
